@@ -135,15 +135,21 @@ time, .candidate, .summary-score { font-variant-numeric: tabular-nums; }
   position: relative; min-height: 64px; width: min(33.333%, 14.66rem); color: var(--muted); text-decoration: none;
 }
 .tabs a small { font-size: .6875rem; }
-body:has(.run-picker, .back) .tabs a:first-child,
-body:has([data-tab="watch"]) .tabs a:nth-child(2),
-body:has([data-tab="retro"]) .tabs a:nth-child(3) { color: var(--accent); }
-body:has(.run-picker, .back) .tabs a:first-child::before,
-body:has([data-tab="watch"]) .tabs a:nth-child(2)::before,
-body:has([data-tab="retro"]) .tabs a:nth-child(3)::before {
+.tabs a[aria-current] { color: var(--accent); }
+.tabs a[aria-current]::before {
   content: ""; position: absolute; top: -1px; height: 3px; width: 2.6rem; background: var(--accent);
 }
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); overflow: hidden; white-space: nowrap;
 }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.board-tools { display: flex; gap: .35rem; margin-bottom: .5rem; }
+.board-tools input, .board-tools select {
+  min-height: 44px; padding-inline: .55rem; color: var(--ink);
+  background: var(--panel); border: 1px solid var(--border); font: inherit;
+}
+.board-tools input { flex: 1; min-width: 0; }
+.candidate-preview { padding-left: 3rem; font-size: .8125rem; }
+.candidate-preview summary { width: fit-content; min-height: 44px; line-height: 44px; cursor: pointer; color: var(--accent); }
+.candidate-preview dl { padding-bottom: .5rem; }

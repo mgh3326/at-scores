@@ -5,11 +5,9 @@ export function normalizeEmail(value: string) {
   return value.trim().replace(/[A-Z]/g, (char) => char.toLowerCase());
 }
 
-export function readConfig(env: Record<string, string | undefined>) {
+export function readConfig(env: Record<string, string | undefined>, development = false) {
   const dev = env.AT_SCORES_DEV === "1";
-  // Next records the bound origin before loading instrumentation.
-  if (dev && (env.NODE_ENV !== "development" ||
-    !/^http:\/\/127\.0\.0\.1:\d+$/.test(env.__NEXT_PRIVATE_ORIGIN ?? ""))) {
+  if (dev && !development) {
     throw new Error("Use pnpm dev:loopback for the Access bypass");
   }
   const team = env.CF_ACCESS_TEAM_DOMAIN?.trim().toLowerCase() ?? "";

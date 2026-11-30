@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-export const markets = ["kr", "us", "upbit", "binance"] as const;
-export type Market = (typeof markets)[number];
+import { markets } from "./markets";
+export type { Market } from "./markets";
 export const runID = z.uuid();
 export const market = z.enum(markets);
 export const symbolName = z.string().min(1).max(64).regex(/^[^/\\\p{Cc}]+$/u)

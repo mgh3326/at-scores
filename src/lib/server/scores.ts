@@ -1,7 +1,8 @@
-import "server-only";
+import { env } from "$env/dynamic/private";
+import { dev } from "$app/environment";
 import type { ZodType } from "zod";
 import { readConfig } from "./config";
-import { type Market, type Run, runDetail, runPage, symbolDetail } from "./contract";
+import { type Market, type Run, runDetail, runPage, symbolDetail } from "../contract";
 
 const scoringPath = "/trading/api/candidate-scoring/runs";
 const maxRuns = 16;
@@ -14,7 +15,7 @@ export class ScoringError extends Error {
 }
 
 async function get<T>(schema: ZodType<T>, path: string): Promise<T> {
-  const { upstream, token } = readConfig(process.env);
+  const { upstream, token } = readConfig(env, dev);
   try {
     const response = await fetch(upstream + scoringPath + path, {
       method: "GET",

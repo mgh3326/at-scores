@@ -1,5 +1,6 @@
 .git
-.next
+.svelte-kit
+build
 .env*
 node_modules
 coverage

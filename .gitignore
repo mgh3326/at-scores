@@ -1,7 +1,6 @@
 /node_modules/
-/.next/
-/next-env.d.ts
+/.svelte-kit/
+/build/
 /.env
 /.env.*
 /coverage/
-*.tsbuildinfo
