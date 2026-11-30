@@ -30,7 +30,7 @@ test('built client excludes the server-only token environment variable', async (
   assert.ok(configuredOnServer, 'built server reads the private environment variable');
 });
 
-test('built origin protects pages and marks pages and compiled assets no-store', async () => {
+test('built origin serves health without Access and protects pages and assets no-store', async () => {
   const issuer = 'https://fixture.cloudflareaccess.com';
   const audience = 'fixture-application';
   const { privateKey, publicKey } = await generateKeyPair('RS256', { extractable: true });
@@ -72,6 +72,16 @@ test('built origin protects pages and marks pages and compiled assets no-store',
         }
       });
     });
+    const health = await fetch(`${origin}/healthz`, { signal: AbortSignal.timeout(5_000) });
+    assert.equal(health.status, 200);
+    assert.equal(health.headers.get('cache-control'), 'no-store');
+    assert.equal(await health.text(), 'ok\n');
+    const headHealth = await fetch(`${origin}/healthz`, { method: 'HEAD', signal: AbortSignal.timeout(5_000) });
+    assert.equal(headHealth.status, 200);
+    const healthWrite = await fetch(`${origin}/healthz`, { method: 'POST', signal: AbortSignal.timeout(5_000) });
+    assert.equal(healthWrite.status, 405);
+    assert.equal(healthWrite.headers.get('allow'), 'GET, HEAD');
+
     const page = await fetch(`${origin}/`, { signal: AbortSignal.timeout(5_000) });
     assert.equal(page.status, 401);
     assert.equal(page.headers.get('cache-control'), 'no-store');
