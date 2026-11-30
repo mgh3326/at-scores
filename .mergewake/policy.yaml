@@ -2,6 +2,7 @@ version: 1
 enabled: true
 required_checks:
   - check
+any_ref_workflow: ci-any-ref.yml
 blocking:
   - paths: ['src/hooks.server.ts', 'src/lib/server/access.ts']
     reason: Access verification decides who may reach every route; a change can open the score board (it shows holdings) or lock out the operator.

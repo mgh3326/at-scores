@@ -60,3 +60,11 @@ it('rejects partial configuration and a production bypass', () => {
   expect(() => readConfig({ ...testEnv, CF_ACCESS_ALLOWED_EMAILS: '*@example.invalid' })).toThrow();
   expect(() => readConfig({ ...testEnv, AT_SCORES_DEV: '1' })).toThrow();
 });
+
+it('accepts HTTPS or a loopback HTTP upstream and refuses other HTTP upstreams', () => {
+  expect(readConfig({ ...testEnv, AUTO_TRADER_URL: 'http://127.0.0.1:8000' }).upstream).toBe('http://127.0.0.1:8000');
+  expect(readConfig({ ...testEnv, AUTO_TRADER_URL: 'http://[::1]:8000' }).upstream).toBe('http://[::1]:8000');
+  expect(() => readConfig({ ...testEnv, AUTO_TRADER_URL: 'http://trader.example.invalid' })).toThrow();
+  expect(() => readConfig({ ...testEnv, AUTO_TRADER_URL: 'http://localhost:8000' })).toThrow();
+  expect(() => readConfig({ ...testEnv, AUTO_TRADER_URL: 'http://10.0.0.5:8000' })).toThrow();
+});
