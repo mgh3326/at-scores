@@ -17,8 +17,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
     if (error instanceof ScoringError && error.status === 404) notFound();
     throw error;
   }) : undefined;
-  if (run && !runs.some((item) => item.run_id === run.run_id)) {
-    return <ScoreBoard market={parsed.data} selected={requested} runs={[...runs, run]} run={run} />;
-  }
-  return <ScoreBoard market={parsed.data} selected={requested} runs={runs} run={run} />;
+  const board = typeof query.board === "string" && run && Object.hasOwn(run.boards, query.board)
+    ? query.board : "buy";
+  const options = run && !runs.some((item) => item.run_id === run.run_id) ? [...runs, run] : runs;
+  return <ScoreBoard market={parsed.data} selected={requested} runs={options} run={run} board={board} />;
 }

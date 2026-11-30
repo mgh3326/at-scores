@@ -1,5 +1,5 @@
-export const metadata = { title: "Watch" };
+export const metadata = { title: "감시" };
 
 export default function Page() {
-  return <><h1>Watch</h1><p>Watch is coming later.</p></>;
+  return <><h1 data-tab="watch">감시</h1><p>준비 중입니다.</p></>;
 }

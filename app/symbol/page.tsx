@@ -4,7 +4,7 @@ import { market, runID, symbolName } from "../../lib/contract";
 import type { Search } from "../../lib/navigation";
 import { readSymbol, ScoringError } from "../../lib/scores";
 
-export const metadata = { title: "Symbol detail" };
+export const metadata = { title: "종목 상세" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Search> }) {
   const query = await searchParams;

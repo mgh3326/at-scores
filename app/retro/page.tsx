@@ -1,5 +1,5 @@
-export const metadata = { title: "Retro" };
+export const metadata = { title: "회고" };
 
 export default function Page() {
-  return <><h1>Retro</h1><p>Retro is coming later.</p></>;
+  return <><h1 data-tab="retro">회고</h1><p>준비 중입니다.</p></>;
 }

@@ -26,6 +26,9 @@ const row = z.object({
   score_unavailable_reason: optional,
   reduce_basis_unknown_reason: optional,
   exclusion_reason: optional,
+  pending_news: z.number().int().nullish(),
+  holdings_oldest_observed_at: optional,
+  holdings_snapshot_state: optional,
   holdings_snapshot_stale: z.boolean().nullish(),
   factors: z.record(text, factor),
 });
