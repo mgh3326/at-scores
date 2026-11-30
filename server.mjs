@@ -23,6 +23,17 @@ const server = createServer(async (request, response) => {
     response.writeHead(400).end('Bad request');
     return;
   }
+  // Liveness for the container runtime: a fixed answer with no Access check and
+  // no upstream call. It exposes nothing, so it is the only route served without
+  // an assertion.
+  if (pathname === '/healthz') {
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      response.writeHead(405, { Allow: 'GET, HEAD' }).end('Method not allowed');
+      return;
+    }
+    response.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }).end('ok\n');
+    return;
+  }
   if (pathname.startsWith('/_app/')) {
     const assertion = request.headers['cf-access-jwt-assertion'];
     if (typeof assertion !== 'string' || !(await verifyAssetAccess(assertion))) {

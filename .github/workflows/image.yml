@@ -1,0 +1,158 @@
+name: Image
+
+# Publishes the container image for a commit on main. The push waits for the
+# `check` job of the same run, so a tag only exists for a commit that passed
+# the full check. `sha-<7>` names the commit. The `promote` job then moves
+# `deploy` to that digest, but only while the commit is still the main tip, so
+# a rerun of an older run cannot move the tag backwards. Pull requests never
+# build or push.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: image-${{ github.ref }}
+  # Never cancel a run: a cancelled publish could leave the sha tag half-written.
+  # GitHub keeps only the newest pending run per group.
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+  DOCKER_METADATA_SHORT_SHA_LENGTH: 7
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.25.x"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+
+  image:
+    needs: [check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract tags for Docker
+        id: meta
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          flavor: latest=false
+          tags: |
+            type=sha,prefix=sha-
+
+      - name: Build and push image
+        id: build
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          platforms: linux/amd64,linux/arm64
+          provenance: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+
+      - name: Build summary
+        if: always()
+        run: |
+          {
+            echo "## Image"
+            echo "- **Status**: ${{ job.status }}"
+            echo "- **Commit**: ${{ github.sha }}"
+            if [ "${{ steps.build.outcome }}" = "success" ]; then
+              echo "- **Pushed tags**: ${{ steps.meta.outputs.tags }}"
+              echo "- **Digest**: ${{ steps.build.outputs.digest }}"
+            else
+              echo "- **Pushed**: no"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  promote:
+    needs: [image]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One promotion at a time across every run. Never cancelled: a promotion
+    # that started must finish, and GitHub keeps only the newest pending run.
+    concurrency:
+      group: image-promote-${{ github.repository }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Moves `deploy` by digest (no rebuild) only if this commit is still the
+      # main tip when the promotion runs. A rerun of an older run finds a newer
+      # tip and leaves the tag alone.
+      - name: Move deploy to the main tip's image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ github.sha }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+            echo "::error::Refusing to promote: '$DIGEST' is not an image digest" >&2
+            exit 78
+          fi
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$tip" != "$EXPECTED_SHA" ]; then
+            echo "::notice::$EXPECTED_SHA is no longer main (tip is $tip); deploy is not moved"
+            exit 0
+          fi
+          docker buildx imagetools create \
+            --tag "$REGISTRY/$IMAGE_NAME:deploy" \
+            "$REGISTRY/$IMAGE_NAME@$DIGEST"
+          echo "deploy -> $DIGEST ($EXPECTED_SHA)" >> "$GITHUB_STEP_SUMMARY"
