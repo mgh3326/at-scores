@@ -14,7 +14,7 @@ export const load = (async ({ url }) => {
     error(502, '종목 상세를 불러올 수 없습니다.');
   });
   const row = Object.hasOwn(detail.boards, board)
-    ? detail.boards[board].find((candidate) => candidate.symbol === detail.symbol) : undefined;
+    ? detail.boards[board]?.find((candidate) => candidate.symbol === detail.symbol) : undefined;
   if (!row) error(404);
   return { detail, board, row };
 }) satisfies PageServerLoad;
