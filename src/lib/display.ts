@@ -35,6 +35,17 @@ export function dateLabel(value: string) {
   return Number.isNaN(date.valueOf()) ? value : `${kst.format(date)} KST`;
 }
 
+export function ageLabel(value: string, now = Date.now()) {
+  const cutoff = new Date(value).valueOf();
+  if (!Number.isFinite(cutoff)) return "나이 미확인";
+  const minutes = Math.max(0, Math.floor((now - cutoff) / 60_000));
+  if (minutes < 1) return "1분 미만 전";
+  if (minutes < 60) return `${minutes}분 전`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}시간 전`;
+  return `${Math.floor(hours / 24)}일 전`;
+}
+
 export function scoreReason(row: Row) {
   return row.score_unavailable_reason ?? row.reduce_basis_unknown_reason ?? "";
 }

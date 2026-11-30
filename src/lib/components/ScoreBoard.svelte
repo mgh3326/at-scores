@@ -3,10 +3,9 @@
   import { goto } from '$app/navigation';
   import type { BoardState, Run, RunSummary } from '$lib/contract';
   import { markets, type Market } from '$lib/markets';
-  import { compareCandidates, dateLabel, isExcluded, label, marketLabels, type Sort, unknown } from '$lib/display';
+  import { ageLabel, compareCandidates, dateLabel, isExcluded, label, marketLabels, type Sort, unknown } from '$lib/display';
   import { boardURL } from '$lib/navigation';
   import Candidate from './Candidate.svelte';
-  import Metric from './Metric.svelte';
   import NoData from './NoData.svelte';
   import Time from './Time.svelte';
 
@@ -21,6 +20,8 @@
   const rows = $derived(boardRows ?? []);
   const states: Partial<Record<string, BoardState>> = $derived(run?.board_states ?? {});
   const notApplicableReason = $derived(states[board]?.reason);
+  const applicableBoards = $derived(run ? Object.keys(run.boards).filter((name) =>
+    run.boards[name] !== null && states[name]?.state !== 'not_applicable') : []);
   const visible = $derived(rows
     .filter((row) => row.symbol.toLowerCase().includes(filter.trim().toLowerCase()))
     .sort((a, b) => compareCandidates(a, b, board, sort)));
@@ -34,6 +35,9 @@
   }
 </script>
 
+{#if run}
+  <p class="run-headline">{marketLabels[market]} · {label(run.session)} · 후보 컷오프 {dateLabel(run.cutoff_at)} · {run.price_basis_at ? `가격 기준 ${dateLabel(run.price_basis_at)}` : '가격 기준 미제공'} · {ageLabel(run.cutoff_at)}</p>
+{/if}
 <h1>후보 점수표</h1>
 <p class="muted">어떤 종목부터 살펴볼지 정하는 화면</p>
 <nav class="switch markets" aria-label="시장">
@@ -46,9 +50,9 @@
   <input type="hidden" name="board" value={board} />
   <label class="sr-only" for="run">회차</label>
   <select id="run" name="run" value={selected ?? ''}>
-    <option value="">{runs[0] ? `최신 · ${dateLabel(runs[0].cutoff_at)}` : '최신'}</option>
+    <option value="">{runs[0] ? `저장된 최신 회차 · ${label(runs[0].session)} · ${dateLabel(runs[0].cutoff_at)}` : '저장된 최신 회차 없음'}</option>
     {#each runs as item (item.run_id)}
-      <option value={item.run_id}>{dateLabel(item.cutoff_at)} · {label(item.session)}</option>
+      <option value={item.run_id}>{label(item.session)} · {dateLabel(item.cutoff_at)}</option>
     {/each}
   </select>
   <button>회차 선택</button>
@@ -56,12 +60,12 @@
 {#if run}
   <dl class="run-context">
     <div><dt>컷오프</dt><dd><Time value={run.cutoff_at} /></dd></div>
-    <div><dt>가격 기준일</dt><dd><Metric /></dd></div>
+    <div><dt>가격 기준</dt><dd>{run.price_basis_at ? dateLabel(run.price_basis_at) : '가격 기준 미제공'}</dd></div>
     <div><dt>거래소</dt><dd>{run.venue} · {label(run.session)}</dd></div>
     <div><dt>정책</dt><dd>{run.policy_version}</dd></div>
   </dl>
   <nav class="switch boards" aria-label="후보 보드">
-    {#each Object.keys(run.boards) as name (name)}
+    {#each applicableBoards as name (name)}
       <a class:sell-switch={name === 'sell'} href={resolve(boardURL(market, selected, name))}
         aria-current={name === board ? 'page' : undefined}>{label(name)}</a>
     {/each}

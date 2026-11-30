@@ -49,7 +49,7 @@ const boardStates = z.object({
 });
 const metadata = z.object({
   run_id: runID, market, venue: text, session: text, cutoff_at: text,
-  stored_at: text, policy_version: text,
+  stored_at: text, policy_version: text, price_basis_at: optional,
 });
 export const runPage = z.object({
   runs: z.array(metadata.extend({ board_counts: z.record(text, z.number().int().nullable()) })),

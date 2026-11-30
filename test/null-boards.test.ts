@@ -130,13 +130,13 @@ describe('contract: non-applicable boards', () => {
 });
 
 describe('score board: non-applicable boards', () => {
-  it('shows a null board as 해당 없음 with its reason, not as an empty list', () => {
+  it('hides a null board from the tab bar while preserving its direct empty-state details', () => {
     const run = runDetail.parse(detailFor('kr'));
     render(ScoreBoard, { market: 'kr', runs: [], run, board: 'cash_raising' });
     expect(screen.getByText('해당 없음')).toBeTruthy();
     expect(screen.getByText('synthetic board not applicable')).toBeTruthy();
     expect(screen.queryByText('데이터 없음')).toBeNull();
-    expect(screen.getByRole('link', { name: 'cash raising' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByRole('link', { name: 'cash raising' })).toBeNull();
   });
 
   it('keeps the existing empty state for a ranked board with zero rows', () => {
@@ -148,7 +148,7 @@ describe('score board: non-applicable boards', () => {
 });
 
 describe('routes: non-applicable boards', () => {
-  it('loads a null board selection and renders 해당 없음 instead of a 502', async () => {
+  it('falls back to the applicable buy board when a null board is requested', async () => {
     const id = '22222222-2222-4222-8222-222222222222';
     const detail = { ...detailFor('kr'), run_id: id };
     vi.stubGlobal('fetch', vi.fn(async (input: string) => {
@@ -158,10 +158,11 @@ describe('routes: non-applicable boards', () => {
       return Response.json(detail);
     }));
     const data = await boardLoad(event<Parameters<typeof boardLoad>[0]>(`/?market=kr&run=${id}&board=cash_raising`));
-    expect(data.board).toBe('cash_raising');
+    expect(data.board).toBe('buy');
     expect(data.run?.boards.cash_raising).toBeNull();
     render(ScoreBoard, data);
-    expect(screen.getByText('해당 없음')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '매수 후보' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByRole('link', { name: 'cash raising' })).toBeNull();
   });
 
   it('answers a symbol request for a null board with 404 and still serves a populated board', async () => {

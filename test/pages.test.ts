@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import ScoreBoard from '../src/lib/components/ScoreBoard.svelte';
 import SymbolScore from '../src/lib/components/SymbolScore.svelte';
 import { runDetail } from '../src/lib/contract';
+import { ageLabel, dateLabel } from '../src/lib/display';
 import { readRun } from '../src/lib/server/scores';
 import { load as boardLoad } from '../src/routes/+page.server';
 import { load as symbolLoad } from '../src/routes/symbol/+page.server';
@@ -46,6 +47,9 @@ it('loads the latest run on the server and caches immutable details by ID', asyn
   const data = await boardLoad(event<Parameters<typeof boardLoad>[0]>('/'));
   const { container } = render(ScoreBoard, data);
   expect(screen.getByRole('heading', { name: '후보 점수표' })).toBeTruthy();
+  expect(screen.getByText(/국내 · 정규장 · 후보 컷오프/)).toBeTruthy();
+  expect(screen.getAllByText(/가격 기준 미제공/)).toHaveLength(2);
+  expect(screen.getByRole('option', { name: /저장된 최신 회차 · 정규장/ })).toBeTruthy();
   expect(screen.getByRole<HTMLSelectElement>('combobox', { name: '회차' }).value).toBe('');
   expect(screen.getByRole('link', { name: '바이낸스' }).getAttribute('href')).toBe('/?market=binance');
   const buy = within(screen.getByRole('region', { name: '매수 후보' }));
@@ -54,6 +58,25 @@ it('loads the latest run on the server and caches immutable details by ID', asyn
   expect(container.innerHTML).not.toContain(testEnv.AUTO_TRADER_READ_TOKEN);
   await expect(readRun(id, 'us')).rejects.toMatchObject({ status: 404 });
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it('shows a provided price basis time and computes run age from the cutoff', () => {
+  const run = runDetail.parse({ ...fixture, price_basis_at: '2026-11-30T05:02:00Z' });
+  render(ScoreBoard, { market: 'kr', runs: [run], run, board: 'buy' });
+  expect(screen.getByText(new RegExp(`가격 기준 ${dateLabel(run.price_basis_at!)}`))).toBeTruthy();
+  expect(ageLabel('2026-12-01T00:00:00Z', Date.parse('2026-12-01T00:47:00Z'))).toBe('47분 전');
+  expect(ageLabel('not-a-date', Date.now())).toBe('나이 미확인');
+});
+
+it('exposes a specific timeout error and uses the modestly raised fetch deadline', async () => {
+  const timeout = vi.spyOn(AbortSignal, 'timeout');
+  const fetch = vi.fn(async () => { throw Object.assign(new Error('timed out'), { name: 'TimeoutError' }); });
+  vi.stubGlobal('fetch', fetch);
+  await expect(boardLoad(event<Parameters<typeof boardLoad>[0]>('/')))
+    .rejects.toMatchObject({ status: 504, body: { message: '점수 회차 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.' } });
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(timeout).toHaveBeenCalledWith(12_000);
+  timeout.mockRestore();
 });
 
 it('sorts and filters candidates and previews factors in the browser', async () => {
