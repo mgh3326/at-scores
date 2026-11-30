@@ -10,7 +10,7 @@ FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080
 RUN corepack enable
-COPY --from=build package.json pnpm-lock.yaml ./
+COPY --from=build /app/package.json /app/pnpm-lock.yaml ./
 RUN pnpm install --prod --frozen-lockfile
 COPY --from=build --chown=node:node /app/build ./build
 COPY --from=build --chown=node:node /app/server.mjs ./server.mjs
