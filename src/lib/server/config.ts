@@ -22,11 +22,13 @@ export function readConfig(env: Record<string, string | undefined>, development 
     }
   }
   const upstream = new URL(env.AUTO_TRADER_URL ?? "invalid:");
-  const localHTTP = dev && upstream.protocol === "http:" &&
+  // A loopback HTTP upstream keeps the token on the host (the pi runs this
+  // service next to the auto_trader API); any other upstream must be HTTPS.
+  const localHTTP = upstream.protocol === "http:" &&
     ["127.0.0.1", "[::1]"].includes(upstream.hostname);
   if (!upstream.hostname || upstream.username || upstream.password || upstream.search ||
       upstream.hash || upstream.pathname !== "/" || (upstream.protocol !== "https:" && !localHTTP)) {
-    throw new Error("AUTO_TRADER_URL must be an HTTPS origin or a loopback HTTP origin in development");
+    throw new Error("AUTO_TRADER_URL must be an HTTPS origin or a loopback HTTP origin");
   }
   const token = env.AUTO_TRADER_READ_TOKEN;
   if (!token || !/^[\x21-\x7e]+$/.test(token)) {
