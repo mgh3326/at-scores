@@ -27,6 +27,6 @@ pnpm check
 pnpm start
 ```
 
-Use `pnpm dev` for local development with Access enabled. The development server binds to `127.0.0.1`. Use `pnpm dev:loopback` to bypass Access on that listener and allow a loopback HTTP upstream. Both commands require the upstream URL and token. The fixtures under `test/` contain synthetic data from the v1 contract.
+Use `pnpm dev` for local development with Access enabled. The development server binds to `127.0.0.1`. Use `pnpm dev:loopback` to bypass Access on that listener and allow a loopback HTTP upstream. Both commands require the upstream URL and token. The fixtures under `test/` match the synthetic examples at upstream PR head `f80f7bee98eca1810c97f58f6722be245850a8d5`.
 
-The Dockerfile runs the SvelteKit Node adapter output as the non-root Node user on port 8080. Runtime configuration uses the same environment variables.
+The Dockerfile runs the SvelteKit Node adapter output as the non-root Node user on port 8080. Runtime configuration uses the same environment variables. Outside Docker, the listener defaults to `127.0.0.1:8080`. Set `HOST`, `PORT` and the public HTTPS `ORIGIN` when running behind a proxy.

@@ -1,5 +1,5 @@
 import { createRemoteJWKSet, customFetch, jwtVerify } from "jose";
-import { normalizeEmail } from "./config";
+import { normalizeEmail } from "./config.ts";
 
 export function accessVerifier(
   { issuer, audience, emails }: { issuer: string; audience: string; emails: Set<string> },
