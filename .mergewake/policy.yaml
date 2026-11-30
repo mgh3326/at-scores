@@ -1,0 +1,27 @@
+version: 1
+enabled: true
+required_checks:
+  - check
+blocking:
+  - paths: ['src/hooks.server.ts', 'src/lib/server/access.ts']
+    reason: Access verification decides who may reach every route; a change can open the score board (it shows holdings) or lock out the operator.
+  - paths: ['src/lib/server/**']
+    reason: Server code holds the auto_trader read token and decides which data leaves the service.
+  - paths: ['svelte.config.js', 'vite.config.ts', 'src/lib/server/config.ts']
+    reason: Build and configuration changes alter what the process starts with and what reaches the client bundle.
+  - paths: ['deploy/**', 'Dockerfile', '.dockerignore']
+    reason: Deploy, image and host-unit changes reach production directly.
+  - paths: ['.github/workflows/**', '.mergewake/**', 'package.json', 'pnpm-lock.yaml']
+    reason: Verification, dependency and policy changes can bypass recovery controls.
+review_gate:
+  land: graded
+fast_lane:
+  max_changed_lines: 50
+
+deploy_approval:
+  - paths: ['src/hooks.server.ts', 'src/lib/server/access.ts']
+    reason: Authentication changes alter who can open the service in production.
+  - paths: ['src/lib/server/**', 'src/lib/server/config.ts']
+    reason: Token handling and upstream calls alter what an authenticated caller can read.
+  - paths: ['deploy/**', 'Dockerfile']
+    reason: Service enablement and image changes reach production directly.
