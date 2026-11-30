@@ -32,19 +32,30 @@ const row = z.object({
   holdings_snapshot_stale: z.boolean().nullish(),
   factors: z.record(text, factor),
 });
+// A null board does not apply to the run's market; buy and sell always carry rows.
 const boards = z.object({
   buy: z.array(row),
   sell: z.array(row),
-}).catchall(z.array(row));
+}).catchall(z.array(row).nullable());
+const boardState = z.object({
+  state: z.enum(["ranked", "held", "empty", "unavailable", "not_applicable"]),
+  reason: nullable,
+  ranked_buy_candidates: z.number().int().nullish(),
+});
+// Null or absent for runs stored before policy v4.
+const boardStates = z.object({
+  buy: boardState, sell: boardState, cash_raising: boardState,
+  futures_close: boardState, futures_short: boardState,
+});
 const metadata = z.object({
   run_id: runID, market, venue: text, session: text, cutoff_at: text,
   stored_at: text, policy_version: text,
 });
 export const runPage = z.object({
-  runs: z.array(metadata.extend({ board_counts: z.record(text, z.number().int()) })),
+  runs: z.array(metadata.extend({ board_counts: z.record(text, z.number().int().nullable()) })),
   next_offset: z.number().int().nullable(),
 });
-export const runDetail = metadata.extend({ boards });
+export const runDetail = metadata.extend({ boards, board_states: boardStates.nullish() });
 const plan = z.object({
   state: z.enum(["active", "watch"]),
   quote_currency: text,
@@ -68,6 +79,7 @@ export const symbolDetail = runDetail.extend({
   level_plan_reason: nullable,
 });
 export type Row = z.infer<typeof row>;
+export type BoardState = z.infer<typeof boardState>;
 export type Run = z.infer<typeof runDetail>;
 export type RunSummary = z.infer<typeof metadata>;
 export type SymbolDetail = z.infer<typeof symbolDetail>;

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { goto } from '$app/navigation';
-  import type { Run, RunSummary } from '$lib/contract';
+  import type { BoardState, Run, RunSummary } from '$lib/contract';
   import { markets, type Market } from '$lib/markets';
   import { compareCandidates, dateLabel, isExcluded, label, marketLabels, type Sort, unknown } from '$lib/display';
   import { boardURL } from '$lib/navigation';
@@ -16,7 +16,11 @@
 
   let filter = $state('');
   let sort = $state<Sort>('rank');
-  const rows = $derived(run?.boards[board] ?? []);
+  const boardRows = $derived(run?.boards[board]);
+  const notApplicable = $derived(boardRows === null);
+  const rows = $derived(boardRows ?? []);
+  const states: Partial<Record<string, BoardState>> = $derived(run?.board_states ?? {});
+  const notApplicableReason = $derived(states[board]?.reason);
   const visible = $derived(rows
     .filter((row) => row.symbol.toLowerCase().includes(filter.trim().toLowerCase()))
     .sort((a, b) => compareCandidates(a, b, board, sort)));
@@ -75,22 +79,26 @@
     </div>
   {/if}
   <section class="board-section" aria-label={label(board)}>
-    {#if ranked.length}
-      <div class="panel candidate-panel">
-        <div class="candidate-head" aria-hidden="true"><span>순위</span><span>종목</span><span>점수</span><span>준비율</span></div>
-        <ul>{#each ranked as row (row.symbol)}<Candidate {run} {board} {row} />{/each}</ul>
-      </div>
-    {/if}
-    {#if excluded.length}
-      <h2>순위 제외</h2>
-      <div class="panel candidate-panel">
-        <ul>{#each excluded as row (row.symbol)}<Candidate {run} {board} {row} />{/each}</ul>
-      </div>
-    {/if}
-    {#if !rows.length}
-      <NoData reason="선택한 회차에 이 보드의 후보 데이터가 저장되지 않았습니다." />
-    {:else if !visible.length}
-      <div class="empty" role="status"><strong>검색 결과 없음</strong><p>검색어와 일치하는 심볼이 없습니다.</p></div>
+    {#if notApplicable}
+      <NoData title="해당 없음" reason={notApplicableReason ? label(notApplicableReason) : '사유가 저장되지 않았습니다.'} />
+    {:else}
+      {#if ranked.length}
+        <div class="panel candidate-panel">
+          <div class="candidate-head" aria-hidden="true"><span>순위</span><span>종목</span><span>점수</span><span>준비율</span></div>
+          <ul>{#each ranked as row (row.symbol)}<Candidate {run} {board} {row} />{/each}</ul>
+        </div>
+      {/if}
+      {#if excluded.length}
+        <h2>순위 제외</h2>
+        <div class="panel candidate-panel">
+          <ul>{#each excluded as row (row.symbol)}<Candidate {run} {board} {row} />{/each}</ul>
+        </div>
+      {/if}
+      {#if !rows.length}
+        <NoData reason="선택한 회차에 이 보드의 후보 데이터가 저장되지 않았습니다." />
+      {:else if !visible.length}
+        <div class="empty" role="status"><strong>검색 결과 없음</strong><p>검색어와 일치하는 심볼이 없습니다.</p></div>
+      {/if}
     {/if}
   </section>
   <div class="legend" aria-label="상태 범례">
