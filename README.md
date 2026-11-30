@@ -38,7 +38,7 @@ The Dockerfile runs the SvelteKit Node adapter output as the non-root Node user 
 | Tag | Meaning |
 | --- | --- |
 | `sha-<7>` | The commit, short SHA. Set on every publish. |
-| `deploy` | Moving tag on the `main` head. Set only from `main`. |
+| `deploy` | Moving tag on the `main` head. The `promote` job moves it by digest after the `sha-<7>` image is pushed, and only while that commit is still the `main` tip. A rerun of an older run leaves it alone. |
 
 The image is built for `linux/amd64` and `linux/arm64` and has no provenance attestation. Its OCI labels are `org.opencontainers.image.revision` (full commit SHA) and `org.opencontainers.image.source`. The image contains no secrets and takes no build arguments.
 

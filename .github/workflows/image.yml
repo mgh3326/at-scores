@@ -2,8 +2,10 @@ name: Image
 
 # Publishes the container image for a commit on main. The push waits for the
 # `check` job of the same run, so a tag only exists for a commit that passed
-# the full check. `sha-<7>` names the commit; `deploy` moves to it on main so
-# the pi's follower can pick the digest up. Pull requests never build or push.
+# the full check. `sha-<7>` names the commit. The `promote` job then moves
+# `deploy` to that digest, but only while the commit is still the main tip, so
+# a rerun of an older run cannot move the tag backwards. Pull requests never
+# build or push.
 on:
   push:
     branches: [main]
@@ -11,8 +13,8 @@ on:
 
 concurrency:
   group: image-${{ github.ref }}
-  # Never cancel a run: a cancelled publish could leave `deploy` on an older
-  # digest. GitHub keeps only the newest pending run per group.
+  # Never cancel a run: a cancelled publish could leave the sha tag half-written.
+  # GitHub keeps only the newest pending run per group.
   cancel-in-progress: false
 
 permissions:
@@ -48,6 +50,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -75,7 +79,6 @@ jobs:
           flavor: latest=false
           tags: |
             type=sha,prefix=sha-
-            type=raw,value=deploy,enable=${{ github.ref == 'refs/heads/main' }}
 
       - name: Build and push image
         id: build
@@ -100,7 +103,56 @@ jobs:
             echo "- **Commit**: ${{ github.sha }}"
             if [ "${{ steps.build.outcome }}" = "success" ]; then
               echo "- **Pushed tags**: ${{ steps.meta.outputs.tags }}"
+              echo "- **Digest**: ${{ steps.build.outputs.digest }}"
             else
               echo "- **Pushed**: no"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  promote:
+    needs: [image]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One promotion at a time across every run. Never cancelled: a promotion
+    # that started must finish, and GitHub keeps only the newest pending run.
+    concurrency:
+      group: image-promote-${{ github.repository }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Moves `deploy` by digest (no rebuild) only if this commit is still the
+      # main tip when the promotion runs. A rerun of an older run finds a newer
+      # tip and leaves the tag alone.
+      - name: Move deploy to the main tip's image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ github.sha }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+            echo "::error::Refusing to promote: '$DIGEST' is not an image digest" >&2
+            exit 78
+          fi
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$tip" != "$EXPECTED_SHA" ]; then
+            echo "::notice::$EXPECTED_SHA is no longer main (tip is $tip); deploy is not moved"
+            exit 0
+          fi
+          docker buildx imagetools create \
+            --tag "$REGISTRY/$IMAGE_NAME:deploy" \
+            "$REGISTRY/$IMAGE_NAME@$DIGEST"
+          echo "deploy -> $DIGEST ($EXPECTED_SHA)" >> "$GITHUB_STEP_SUMMARY"
