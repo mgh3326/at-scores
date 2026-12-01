@@ -83,7 +83,9 @@
     </div>
   {/if}
   <section class="board-section" aria-label={label(board)}>
-    {#if notApplicable}
+    {#if !applicableBoards.length}
+      <NoData title="해당 없음" reason="이 회차에 적용되는 후보 보드가 없습니다." />
+    {:else if notApplicable}
       <NoData title="해당 없음" reason={notApplicableReason ? label(notApplicableReason) : '사유가 저장되지 않았습니다.'} />
     {:else}
       {#if ranked.length}

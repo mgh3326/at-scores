@@ -165,6 +165,56 @@ describe('routes: non-applicable boards', () => {
     expect(screen.queryByRole('link', { name: 'cash raising' })).toBeNull();
   });
 
+  it('chooses the first applicable board when buy is marked not applicable', async () => {
+    const id = '55555555-5555-4555-8555-555555555555';
+    const base = detailFor('kr');
+    const detail = {
+      ...base,
+      run_id: id,
+      board_states: {
+        ...base.board_states,
+        buy: { state: 'not_applicable', reason: null },
+      },
+    };
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+      const url = new URL(input);
+      return url.pathname === root
+        ? Response.json({ runs: [summaryOf(detail)], next_offset: null })
+        : Response.json(detail);
+    }));
+    const data = await boardLoad(event<Parameters<typeof boardLoad>[0]>(`/?market=kr&run=${id}&board=buy`));
+    expect(data.board).toBe('sell');
+    render(ScoreBoard, data);
+    expect(screen.getByRole('link', { name: '매도 검토' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByRole('link', { name: '매수 후보' })).toBeNull();
+  });
+
+  it('renders an explicit empty state when every board is not applicable', async () => {
+    const id = '66666666-6666-4666-8666-666666666666';
+    const base = detailFor('kr');
+    const unavailable = { state: 'not_applicable', reason: null };
+    const detail = {
+      ...base,
+      run_id: id,
+      board_states: {
+        buy: unavailable, sell: unavailable, cash_raising: unavailable,
+        futures_close: unavailable, futures_short: unavailable,
+      },
+    };
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+      const url = new URL(input);
+      return url.pathname === root
+        ? Response.json({ runs: [summaryOf(detail)], next_offset: null })
+        : Response.json(detail);
+    }));
+    const data = await boardLoad(event<Parameters<typeof boardLoad>[0]>(`/?market=kr&run=${id}&board=buy`));
+    expect(data.board).toBe('buy');
+    render(ScoreBoard, data);
+    expect(screen.getByText('이 회차에 적용되는 후보 보드가 없습니다.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: '매수 후보' })).toBeNull();
+    expect(screen.queryByRole('link', { name: '매도 검토' })).toBeNull();
+  });
+
   it('answers a symbol request for a null board with 404 and still serves a populated board', async () => {
     const id = '33333333-3333-4333-8333-333333333333';
     const detail = {

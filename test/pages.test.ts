@@ -62,8 +62,8 @@ it('loads the latest run on the server and caches immutable details by ID', asyn
 
 it('shows a provided price basis time and computes run age from the cutoff', () => {
   const run = runDetail.parse({ ...fixture, price_basis_at: '2026-11-30T05:02:00Z' });
-  render(ScoreBoard, { market: 'kr', runs: [run], run, board: 'buy' });
-  expect(screen.getByText(new RegExp(`가격 기준 ${dateLabel(run.price_basis_at!)}`))).toBeTruthy();
+  const { container } = render(ScoreBoard, { market: 'kr', runs: [run], run, board: 'buy' });
+  expect(container.querySelector('.run-headline')?.textContent).toContain(`가격 기준 ${dateLabel(run.price_basis_at!)}`);
   expect(ageLabel('2026-12-01T00:00:00Z', Date.parse('2026-12-01T00:47:00Z'))).toBe('47분 전');
   expect(ageLabel('not-a-date', Date.now())).toBe('나이 미확인');
 });
@@ -77,6 +77,11 @@ it('exposes a specific timeout error and uses the modestly raised fetch deadline
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(timeout).toHaveBeenCalledWith(12_000);
   timeout.mockRestore();
+});
+
+it.each([401, 403, 404])('keeps run-list HTTP %s as an application 502', async (status) => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status })));
+  await expect(boardLoad(event<Parameters<typeof boardLoad>[0]>('/'))).rejects.toMatchObject({ status: 502 });
 });
 
 it('sorts and filters candidates and previews factors in the browser', async () => {
