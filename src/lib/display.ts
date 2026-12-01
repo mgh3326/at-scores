@@ -14,6 +14,11 @@ const labels: Record<string, string> = {
   readiness_unknown: "준비율 미확인", excluded: "순위 제외", stale: "오래된 데이터",
   missing_bars: "가격 봉 누락", active: "유효", watch: "관찰",
   snapshot_unavailable: "스냅샷을 불러올 수 없음",
+  no_positions: "보유 없음",
+  position_snapshot_unavailable: "포지션 스냅숏 미수신",
+  used: "사용됨",
+  present_but_stale: "오래된 값 있음",
+  name_unknown: "종목명 미확인",
 };
 export const unknown = "미확인";
 export const requiredPrefix = "required_factor_missing:";
@@ -51,8 +56,9 @@ export function scoreReason(row: Row) {
 }
 
 export function score(row: Row, board: string) {
-  return board === "buy" ? row.buy_strength : board === "sell" ? row.reduce_basis :
-    row.score ?? row.buy_strength ?? row.reduce_basis;
+  const boardScore = board === "buy" ? row.buy_strength : board === "sell" ? row.reduce_basis :
+    board === "cash_raising" ? row.funding_priority : board === "futures_short" ? row.short_strength : null;
+  return boardScore ?? row.score ?? row.buy_strength ?? row.reduce_basis;
 }
 
 export function readiness(row: Row) {
@@ -68,9 +74,9 @@ export function isExcluded(row: Row) {
 
 export type Sort = 'rank' | 'score' | 'readiness';
 
-function numeric(value: string | null | undefined) {
+export function numeric(value: string | number | null | undefined) {
   if (value == null) return null;
-  const [numerator, denominator = '1'] = value.split('/');
+  const [numerator, denominator = '1'] = String(value).split('/');
   const result = Number(numerator) / Number(denominator);
   return Number.isFinite(result) ? result : null;
 }

@@ -15,6 +15,7 @@
 
   let filter = $state('');
   let sort = $state<Sort>('rank');
+  let pageSize = $state(20);
   const boardRows = $derived(run?.boards[board]);
   const notApplicable = $derived(boardRows === null);
   const rows = $derived(boardRows ?? []);
@@ -23,10 +24,13 @@
   const applicableBoards = $derived(run ? Object.keys(run.boards).filter((name) =>
     run.boards[name] !== null && states[name]?.state !== 'not_applicable') : []);
   const visible = $derived(rows
-    .filter((row) => row.symbol.toLowerCase().includes(filter.trim().toLowerCase()))
+    .filter((row) => `${row.name ?? ''} ${row.symbol}`.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()))
     .sort((a, b) => compareCandidates(a, b, board, sort)));
   const ranked = $derived(visible.filter((row) => !isExcluded(row)));
   const excluded = $derived(visible.filter(isExcluded));
+  const displayed = $derived([...ranked, ...excluded].slice(0, pageSize));
+  const displayedRanked = $derived(displayed.filter((row) => !isExcluded(row)));
+  const displayedExcluded = $derived(displayed.filter(isExcluded));
 
   function selectRun(event: SubmitEvent) {
     event.preventDefault();
@@ -73,7 +77,8 @@
   {#if rows.length}
     <div class="board-tools">
       <label class="sr-only" for="filter">심볼 검색</label>
-      <input type="search" id="filter" placeholder="심볼 검색" bind:value={filter} />
+      <input type="search" id="filter" placeholder="종목명 또는 코드 검색" value={filter}
+        oninput={(event) => { filter = event.currentTarget.value; pageSize = 20; }} />
       <label class="sr-only" for="sort">정렬</label>
       <select id="sort" bind:value={sort}>
         <option value="rank">순위순</option>
@@ -88,22 +93,25 @@
     {:else if notApplicable}
       <NoData title="해당 없음" reason={notApplicableReason ? label(notApplicableReason) : '사유가 저장되지 않았습니다.'} />
     {:else}
-      {#if ranked.length}
+      {#if displayedRanked.length}
         <div class="panel candidate-panel">
           <div class="candidate-head" aria-hidden="true"><span>순위</span><span>종목</span><span>점수</span><span>준비율</span></div>
-          <ul>{#each ranked as row (row.symbol)}<Candidate {run} {board} {row} />{/each}</ul>
+          <ul>{#each displayedRanked as row (row.symbol)}<Candidate {run} {board} {row} />{/each}</ul>
         </div>
       {/if}
-      {#if excluded.length}
+      {#if displayedExcluded.length}
         <h2>순위 제외</h2>
         <div class="panel candidate-panel">
-          <ul>{#each excluded as row (row.symbol)}<Candidate {run} {board} {row} />{/each}</ul>
+          <ul>{#each displayedExcluded as row (row.symbol)}<Candidate {run} {board} {row} />{/each}</ul>
         </div>
       {/if}
+      {#if visible.length > pageSize}
+        <button class="load-more" onclick={() => pageSize += 20}>더 보기</button>
+      {/if}
       {#if !rows.length}
-        <NoData reason="선택한 회차에 이 보드의 후보 데이터가 저장되지 않았습니다." />
+        <NoData reason={states[board]?.reason ? label(states[board]!.reason!) : '선택한 회차에 이 보드의 후보 데이터가 저장되지 않았습니다.'} />
       {:else if !visible.length}
-        <div class="empty" role="status"><strong>검색 결과 없음</strong><p>검색어와 일치하는 심볼이 없습니다.</p></div>
+        <div class="empty" role="status"><strong>검색 결과 없음</strong><p>검색어와 일치하는 종목명 또는 코드가 없습니다.</p></div>
       {/if}
     {/if}
   </section>
