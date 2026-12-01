@@ -13,13 +13,19 @@ const observation = z.object({
   value: text, source: text, event_at: text, first_observed_at: text,
 });
 const factor = z.object({
+  usage: z.enum(["used", "present_but_stale", "missing"]).nullable().optional(),
+  usage_reason: z.enum(["not_recorded"]).nullable().optional(),
   observation: observation.nullable(), percentile: nullable, reason: nullable,
 });
 const row = z.object({
+  name: nullable.optional(),
+  name_reason: z.enum(["name_unknown"]).nullable().optional(),
   symbol: text,
   rank: z.number().int().nullable(),
   buy_strength: nullable,
   reduce_basis: nullable,
+  funding_priority: nullable.optional(),
+  short_strength: nullable.optional(),
   score: optional,
   data_readiness: nullable,
   data_readiness_unknown_reason: nullable,
@@ -50,6 +56,8 @@ const boardStates = z.object({
 const metadata = z.object({
   run_id: runID, market, venue: text, session: text, cutoff_at: text,
   stored_at: text, policy_version: text, price_basis_at: optional,
+  price_basis: z.enum(["latest_price_factor_bar"]).nullable().optional(),
+  price_basis_reason: z.enum(["not_recorded", "no_used_price_factors"]).nullable().optional(),
 });
 export const runPage = z.object({
   runs: z.array(metadata.extend({ board_counts: z.record(text, z.number().int().nullable()) })),
@@ -74,6 +82,8 @@ const plan = z.object({
   reason_detail: optional,
 });
 export const symbolDetail = runDetail.extend({
+  name: nullable.optional(),
+  name_reason: z.enum(["name_unknown"]).nullable().optional(),
   symbol: text,
   level_plan: plan.nullable(),
   level_plan_reason: nullable,

@@ -82,8 +82,9 @@ time, .candidate, .summary-score { font-variant-numeric: tabular-nums; }
 }
 .candidate-panel ul:first-child li:first-child .candidate { border-top: 0; }
 .candidate:hover .candidate-symbol strong { text-decoration: underline; }
-.candidate-symbol { display: flex; gap: .25rem; min-width: 0; }
+.candidate-symbol { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .3rem; min-width: 0; }
 .candidate-symbol strong { min-width: 0; }
+.candidate-symbol small { color: var(--muted); font-size: .75rem; }
 .candidate-rank, .candidate-symbol > span { color: var(--accent); }
 .candidate-rank, .candidate-readiness { font-size: .8125rem; }
 .candidate-reason { grid-column: 2 / -1; }
@@ -151,6 +152,9 @@ time, .candidate, .summary-score { font-variant-numeric: tabular-nums; }
   background: var(--panel); border: 1px solid var(--border); font: inherit;
 }
 .board-tools input { flex: 1; min-width: 0; }
+.load-more { display: block; width: 100%; min-height: 44px; margin-top: .45rem; border: 1px solid var(--border); background: var(--panel); color: var(--accent); font: inherit; cursor: pointer; }
+.symbol-code { margin: -.2rem 0 .35rem; color: var(--muted); font-size: .8125rem; }
+.factor-usage { margin: .2rem 0 0; font-size: .8125rem; font-weight: 600; }
 .candidate-preview { padding-left: 3rem; font-size: .8125rem; }
 .candidate-preview summary { width: fit-content; min-height: 44px; line-height: 44px; cursor: pointer; color: var(--accent); }
 .candidate-preview dl { padding-bottom: .5rem; }

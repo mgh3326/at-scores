@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import type { Row, SymbolDetail } from '$lib/contract';
-  import { label, marketLabels, nonPriceFactors, priceFactors, readiness, requiredPrefix, score, scoreReason } from '$lib/display';
+  import { label, marketLabels, nonPriceFactors, priceFactors, requiredPrefix, score, scoreReason, unknown } from '$lib/display';
   import { boardURL } from '$lib/navigation';
   import Metric from './Metric.svelte';
   import NoData from './NoData.svelte';
@@ -14,15 +14,16 @@
 </script>
 
 <a class="back" href={resolve(boardURL(detail.market, detail.run_id, board))}>‹ 점수표</a>
-<h1>{detail.symbol}</h1>
+<h1>{detail.name ?? detail.symbol}</h1>
+{#if detail.name}<p class="symbol-code">{detail.symbol}</p>{/if}
 <p class="muted">{marketLabels[detail.market]} · {detail.venue} · {label(board)} · <Time value={detail.cutoff_at} /></p>
 <section class="panel summary" aria-label="후보 요약">
   <div>
     <span class={`flag ${board === 'sell' ? 'sell' : 'buy'}`}>{label(board)} · 순위 <Metric value={row.rank} /></span>
-    <p class="muted">준비율 <Metric value={readiness(row)} /></p>
+    <p class="muted">준비율 <Metric value={row.data_readiness} mode="percent" /></p>
     <Quality {row} />
   </div>
-  <div class="summary-score"><small>{board === 'sell' ? '감축 근거' : '점수'}</small><Metric value={score(row, board)} /></div>
+  <div class="summary-score"><small>{board === 'sell' ? '감축 근거' : '저장 점수'}</small><Metric value={score(row, board)} mode="raw" /></div>
   {#if row.exclusion_reason || scoreReason(row)}<p class="summary-reason">{label(row.exclusion_reason || scoreReason(row))}</p>{/if}
   {#if board === 'sell'}
     <dl class="holdings">
@@ -43,6 +44,7 @@
             </div>
             <strong><Metric value={factor.observation?.value} /></strong>
           </div>
+          <p class="factor-usage">요인 상태 · {factor.usage ? label(factor.usage) : unknown}</p>
           <dl class="factor-meta">
             <div><dt>백분위</dt><dd><Metric value={factor.percentile} /></dd></div>
             {#if factor.observation}
@@ -51,7 +53,7 @@
               <div><dt>출처</dt><dd>{factor.observation.source}</dd></div>
             {/if}
           </dl>
-          {#if factor.reason}<p class="muted">{label(factor.reason)}</p>{/if}
+          {#if factor.usage_reason || factor.reason}<p class="muted">사유 · {label(factor.usage_reason ?? factor.reason!)}</p>{/if}
           {#if name === required}<span class="flag required">필수 요인 누락</span>{/if}
           {#if factor.reason === 'stale'}<span class="flag stale">오래된 데이터</span>{/if}
           {#if factor.reason === 'insufficient_coverage'}<span class="flag thin">근거 부족</span>{/if}
