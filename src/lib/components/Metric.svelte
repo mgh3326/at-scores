@@ -13,7 +13,6 @@
   function formatted(value: string | number) {
     const raw = String(value);
     if (mode === 'raw') return raw;
-    if (mode === 'compact' && raw.includes('/')) return raw;
     const amount = numeric(value);
     if (amount === null) return raw;
     if (mode === 'score') return `${scoreFormat.format(amount * 100)}점`;
@@ -21,4 +20,4 @@
     return numberFormat.format(amount);
   }
 </script>
-{#if value != null}<span title={mode === 'score' ? undefined : String(value)}>{formatted(value)}</span>{:else}<span class="flag unknown">{unknown}</span>{/if}
+{#if value != null}<span title={String(value)}>{formatted(value)}</span>{:else}<span class="flag unknown">{unknown}</span>{/if}

@@ -123,7 +123,7 @@ it('shows named candidates with percentage scores and searches names across the 
   const board = within(screen.getByRole('region', { name: '매수 후보' }));
   expect(board.getByText('KB금융')).toBeTruthy();
   expect(board.getAllByText('75.4점')).toHaveLength(20);
-  expect(board.queryByTitle('754/1000')).toBeNull();
+  expect(board.getAllByTitle('754/1000')).toHaveLength(20);
   expect(board.getAllByText('70%')).toHaveLength(20);
   expect(board.getAllByRole('link')).toHaveLength(20);
   await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'KB금융' } });
@@ -132,6 +132,52 @@ it('shows named candidates with percentage scores and searches names across the 
   await fireEvent.input(screen.getByRole('searchbox'), { target: { value: '' } });
   await fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
   expect(board.getAllByRole('link')).toHaveLength(25);
+});
+
+it('uses funding_priority and short_strength for board values, sorting, and detail', async () => {
+  const fundingRows = [
+    { ...fixture.boards.buy[0], symbol: 'FUND1', rank: 1, buy_strength: null, funding_priority: '1234567.123456789' },
+    { ...fixture.boards.buy[0], symbol: 'FUND2', rank: 2, buy_strength: null, funding_priority: '2345678.123456789' },
+  ];
+  const shortRows = [
+    { ...fixture.boards.buy[0], symbol: 'SHORT1', rank: 1, buy_strength: null, short_strength: '1/2' },
+    { ...fixture.boards.buy[0], symbol: 'SHORT2', rank: 2, buy_strength: null, short_strength: '3/4' },
+  ];
+  const run = runDetail.parse({ ...fixture, boards: {
+    ...fixture.boards, cash_raising: fundingRows, futures_short: shortRows,
+  } });
+
+  render(ScoreBoard, { market: 'kr', runs: [run], run, board: 'cash_raising' });
+  const fundingBoard = within(screen.getByRole('region', { name: 'cash raising' }));
+  await fireEvent.change(screen.getByRole('combobox', { name: '정렬' }), { target: { value: 'score' } });
+  expect(fundingBoard.getAllByRole('link')[0].textContent).toContain('FUND2');
+  expect(fundingBoard.getByTitle('2345678.123456789').textContent).toBe('2,345,678.12345679');
+  cleanup();
+
+  render(ScoreBoard, { market: 'kr', runs: [run], run, board: 'futures_short' });
+  const shortBoard = within(screen.getByRole('region', { name: 'futures short' }));
+  await fireEvent.change(screen.getByRole('combobox', { name: '정렬' }), { target: { value: 'score' } });
+  expect(shortBoard.getAllByRole('link')[0].textContent).toContain('SHORT2');
+  expect(shortBoard.getByText('75.0점')).toBeTruthy();
+
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+    ...symbol, symbol: 'FUND1', boards: { ...symbol.boards, cash_raising: [fundingRows[0]] },
+  })));
+  const detail = await symbolLoad(event<Parameters<typeof symbolLoad>[0]>(`/symbol?market=kr&run=${id}&symbol=FUND1&board=cash_raising`));
+  cleanup();
+  render(SymbolScore, detail);
+  expect(screen.getByText('1234567.123456789')).toBeTruthy();
+});
+
+it('keeps the exclusion heading with its rows on the current page', async () => {
+  const ranked = Array.from({ length: 20 }, (_, index) => ({ ...fixture.boards.buy[0], symbol: `R${index}`, rank: index + 1 }));
+  const excluded = { ...fixture.boards.buy[0], symbol: 'EXCLUDED', rank: null, exclusion_reason: 'market_risk' };
+  const run = runDetail.parse({ ...fixture, boards: { ...fixture.boards, buy: [...ranked, excluded] } });
+  render(ScoreBoard, { market: 'kr', runs: [run], run, board: 'buy' });
+  expect(screen.queryByRole('heading', { name: '순위 제외' })).toBeNull();
+  await fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
+  expect(screen.getByRole('heading', { name: '순위 제외' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: /EXCLUDED/ })).toBeTruthy();
 });
 
 it('distinguishes unknown, stale, missing-required, excluded and empty states', () => {
@@ -164,9 +210,9 @@ it('renders factor details and the stored cutoff level plan', async () => {
   render(SymbolScore, data);
   expect(screen.getByRole('heading', { name: '123456' })).toBeTruthy();
   expect(screen.getByTitle('0.010000000000000001')).toBeTruthy();
-  expect(screen.getByText('1/3')).toBeTruthy();
+  expect(screen.getByTitle('1/3').textContent).toBe('0.33333333');
   expect(screen.getByText('최초 수신')).toBeTruthy();
-  expect(screen.getByText(/사유 · 데이터 누락/)).toBeTruthy();
+  expect(screen.getByText(/요인 사유 · 데이터 누락/)).toBeTruthy();
   expect(screen.getByRole('heading', { name: '가격 계획' })).toBeTruthy();
   expect(screen.getByText(/가격 봉 누락/)).toBeTruthy();
   expect(fetch).toHaveBeenCalledTimes(1);
@@ -185,6 +231,7 @@ it('shows factor usage and its reason, plus a known display name, on the symbol 
         momentum: { ...fixture.boards.buy[0].factors.momentum, usage: 'used', usage_reason: null },
         flow: { ...fixture.boards.buy[0].factors.flow, usage: 'present_but_stale', usage_reason: 'not_recorded' },
         news: { observation: null, percentile: null, reason: 'missing_data', usage: 'missing', usage_reason: null },
+        legacy: { observation: null, percentile: null, reason: 'missing_data', usage: null, usage_reason: 'not_recorded' },
       },
     }] },
   })));
@@ -196,7 +243,20 @@ it('shows factor usage and its reason, plus a known display name, on the symbol 
   expect(screen.getByText(/요인 상태 · 사용됨/)).toBeTruthy();
   expect(screen.getByText(/요인 상태 · 오래된 값 있음/)).toBeTruthy();
   expect(screen.getByText(/요인 상태 · 데이터 누락/)).toBeTruthy();
-  expect(screen.getByText('사유 · 기록 없음')).toBeTruthy();
+  expect(screen.getAllByText('상태 사유 · 기록 없음')).toHaveLength(2);
+  expect(screen.getAllByText('요인 사유 · 데이터 누락')).toHaveLength(3);
+  expect(screen.getByText(/요인 상태 · 미확인/)).toBeTruthy();
+});
+
+it('formats each buy range bound separately', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+    ...symbol,
+    level_plan: { ...symbol.level_plan, buy_limit_price: '1234567.123456789', buy_max_price: '2345678.123456789' },
+  })));
+  const data = await symbolLoad(event<Parameters<typeof symbolLoad>[0]>(`/symbol?market=kr&run=${id}&symbol=123456&board=buy`));
+  render(SymbolScore, data);
+  expect(screen.getByTitle('1234567.123456789').textContent).toBe('1,234,567.12345679');
+  expect(screen.getByTitle('2345678.123456789').textContent).toBe('2,345,678.12345679');
 });
 
 it.each([

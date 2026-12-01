@@ -53,7 +53,8 @@
               <div><dt>출처</dt><dd>{factor.observation.source}</dd></div>
             {/if}
           </dl>
-          {#if factor.usage_reason || factor.reason}<p class="muted">사유 · {label(factor.usage_reason ?? factor.reason!)}</p>{/if}
+          {#if factor.reason}<p class="muted">요인 사유 · {label(factor.reason)}</p>{/if}
+          {#if factor.usage_reason}<p class="muted">상태 사유 · {label(factor.usage_reason)}</p>{/if}
           {#if name === required}<span class="flag required">필수 요인 누락</span>{/if}
           {#if factor.reason === 'stale'}<span class="flag stale">오래된 데이터</span>{/if}
           {#if factor.reason === 'insufficient_coverage'}<span class="flag thin">근거 부족</span>{/if}
@@ -70,7 +71,13 @@
   {#if plan}
     <div class="panel plan">
       <dl>
-        <div><dt>매수 구간</dt><dd><Metric value={[plan.buy_limit_price, plan.buy_max_price].filter((price) => price != null).join('–') || null} /></dd></div>
+        <div><dt>매수 구간</dt><dd>
+          {#if plan.buy_limit_price || plan.buy_max_price}
+            {#if plan.buy_limit_price}<Metric value={plan.buy_limit_price} />{/if}
+            {#if plan.buy_limit_price && plan.buy_max_price}<span>–</span>{/if}
+            {#if plan.buy_max_price}<Metric value={plan.buy_max_price} />{/if}
+          {:else}<Metric value={null} />{/if}
+        </dd></div>
         <div><dt>매도 목표</dt><dd><Metric value={plan.sell_target_price} /></dd></div>
         <div><dt>손절 기준</dt><dd><Metric value={plan.stop_price} /></dd></div>
         <div><dt>만기</dt><dd><Time value={plan.valid_until} /></dd></div>

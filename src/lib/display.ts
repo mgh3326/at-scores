@@ -56,8 +56,9 @@ export function scoreReason(row: Row) {
 }
 
 export function score(row: Row, board: string) {
-  return board === "buy" ? row.buy_strength : board === "sell" ? row.reduce_basis :
-    row.score ?? row.buy_strength ?? row.reduce_basis;
+  const boardScore = board === "buy" ? row.buy_strength : board === "sell" ? row.reduce_basis :
+    board === "cash_raising" ? row.funding_priority : board === "futures_short" ? row.short_strength : null;
+  return boardScore ?? row.score ?? row.buy_strength ?? row.reduce_basis;
 }
 
 export function readiness(row: Row) {

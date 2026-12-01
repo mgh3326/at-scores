@@ -16,7 +16,7 @@
   <a class="candidate" href={resolve(symbolURL(run.market, run.run_id, row.symbol, board))}>
     <span class="candidate-rank"><span class="sr-only">순위 </span><Metric value={row.rank} /></span>
     <span class="candidate-symbol"><strong>{row.name ?? row.symbol}</strong><small>{row.symbol}</small><span aria-hidden="true">›</span></span>
-    <span class="candidate-score"><span class="sr-only">점수 </span><Metric value={score(row, board)} mode="score" /></span>
+    <span class="candidate-score"><span class="sr-only">점수 </span><Metric value={score(row, board)} mode={board === 'cash_raising' ? 'compact' : 'score'} /></span>
     <span class="candidate-readiness"><span class="sr-only">준비율 </span><Metric value={row.data_readiness} mode="percent" /></span>
     {#if reason}<small class="candidate-reason">{label(reason.startsWith(requiredPrefix) ? reason.slice(requiredPrefix.length) : reason)}</small>
     {:else if evidence}<small class="candidate-reason">근거 · {label(evidence)}</small>{/if}

@@ -29,6 +29,8 @@
   const ranked = $derived(visible.filter((row) => !isExcluded(row)));
   const excluded = $derived(visible.filter(isExcluded));
   const displayed = $derived([...ranked, ...excluded].slice(0, pageSize));
+  const displayedRanked = $derived(displayed.filter((row) => !isExcluded(row)));
+  const displayedExcluded = $derived(displayed.filter(isExcluded));
 
   function selectRun(event: SubmitEvent) {
     event.preventDefault();
@@ -91,16 +93,16 @@
     {:else if notApplicable}
       <NoData title="해당 없음" reason={notApplicableReason ? label(notApplicableReason) : '사유가 저장되지 않았습니다.'} />
     {:else}
-      {#if ranked.length}
+      {#if displayedRanked.length}
         <div class="panel candidate-panel">
           <div class="candidate-head" aria-hidden="true"><span>순위</span><span>종목</span><span>점수</span><span>준비율</span></div>
-          <ul>{#each displayed.filter((row) => !isExcluded(row)) as row (row.symbol)}<Candidate {run} {board} {row} />{/each}</ul>
+          <ul>{#each displayedRanked as row (row.symbol)}<Candidate {run} {board} {row} />{/each}</ul>
         </div>
       {/if}
-      {#if excluded.length}
+      {#if displayedExcluded.length}
         <h2>순위 제외</h2>
         <div class="panel candidate-panel">
-          <ul>{#each displayed.filter(isExcluded) as row (row.symbol)}<Candidate {run} {board} {row} />{/each}</ul>
+          <ul>{#each displayedExcluded as row (row.symbol)}<Candidate {run} {board} {row} />{/each}</ul>
         </div>
       {/if}
       {#if visible.length > pageSize}
