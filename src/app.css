@@ -63,6 +63,7 @@ time, .candidate, .summary-score { font-variant-numeric: tabular-nums; }
   display: flex; flex-wrap: wrap; gap: .25rem .85rem; margin-top: .45rem;
   font-size: .8125rem;
 }
+.run-headline { margin: .2rem 0 .55rem; font-size: .8125rem; font-weight: 600; }
 .run-context > div, .holdings > div, .factor-meta > div { display: flex; flex-wrap: wrap; gap: .12rem .35rem; }
 .run-context dt, .run-context dd { margin: 0; }
 .run-context .flag { margin: 0; }

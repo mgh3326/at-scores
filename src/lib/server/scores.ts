@@ -6,11 +6,12 @@ import { type Market, type Run, runDetail, runPage, symbolDetail } from "../cont
 
 const scoringPath = "/trading/api/candidate-scoring/runs";
 const maxRuns = 16;
+const fetchTimeoutMs = 12_000;
 const cachedRuns = new Map<string, Promise<Run>>();
 
 export class ScoringError extends Error {
-  constructor(readonly status: number) {
-    super("Scoring service unavailable");
+  constructor(readonly status: number, message = "점수 데이터 서비스를 사용할 수 없습니다.") {
+    super(message);
   }
 }
 
@@ -22,12 +23,15 @@ async function get<T>(schema: ZodType<T>, path: string): Promise<T> {
       headers: { Accept: "application/json", "X-Candidate-Scoring-Read-Token": token },
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(8_000),
+      signal: AbortSignal.timeout(fetchTimeoutMs),
     });
     if (!response.ok) throw new ScoringError(response.status);
     return schema.parse(await response.json());
   } catch (error) {
     if (error instanceof ScoringError) throw error;
+    if (typeof error === "object" && error !== null && "name" in error && error.name === "TimeoutError") {
+      throw new ScoringError(504, "점수 회차 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.");
+    }
     throw new ScoringError(502);
   }
 }
